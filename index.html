@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boris // Desktop Command Deck — Nova × Rook</title>
+<meta name="description" content="A two-agent desktop dashboard: Nova v0.7 (red) and Rook v0.7.1 (gold). Built offline, single file.">
+<style>
+  :root {
+    --deck-bg: #050508;
+    --nova: #e63946;
+    --gold: #c9a227;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background: var(--deck-bg);
+    color: #f1ecec;
+    overflow: hidden;
+  }
+  body {
+    font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, Menlo, Consolas, monospace;
+    background:
+      radial-gradient(900px 500px at 0% 100%, rgba(230, 57, 70, 0.16), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(201, 162, 39, 0.13), transparent 60%),
+      var(--deck-bg);
+  }
+
+  .deck {
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(8px, 1.4vh, 14px);
+    padding: clamp(10px, 1.8vh, 18px) clamp(10px, 1.8vw, 20px);
+    box-sizing: border-box;
+  }
+
+  .deck-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 0 4px;
+    font-size: 10px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: #8f8588;
+    min-height: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .deck-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .deck-brand b {
+    color: #f1ecec;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+  }
+  .deck-pip {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: linear-gradient(90deg, var(--nova) 50%, var(--gold) 50%);
+    box-shadow: 0 0 12px rgba(230, 57, 70, 0.55), 0 0 12px rgba(201, 162, 39, 0.35);
+    flex: none;
+  }
+  .deck-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+  }
+  .deck-status .live {
+    color: var(--nova);
+    font-weight: 700;
+  }
+  .deck-sep { color: #4a4245; }
+
+  .split {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(12px, 1.8vw, 22px);
+  }
+  .split > #nova-panel,
+  .split > #rook-panel {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  /* Shell harmonisation: both halves are framed cards in the deck. */
+  #nova-panel {
+    border: 1px solid rgba(230, 57, 70, 0.42);
+    border-radius: 14px;
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.02),
+      inset 0 30px 60px -40px rgba(230, 57, 70, 0.35),
+      0 18px 40px -28px rgba(0, 0, 0, 0.9);
+  }
+  #rook-panel {
+    border-radius: 14px;
+  }
+
+  /* Centre medallion straddling the seam */
+  .seam-badge {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 5;
+    pointer-events: none;
+    width: clamp(44px, 4.4vw, 58px);
+    height: clamp(44px, 4.4vw, 58px);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: clamp(11px, 1.1vw, 14px);
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #fff;
+    background:
+      linear-gradient(#0b0b0f, #0b0b0f) padding-box,
+      linear-gradient(100deg, var(--nova) 0%, #a52a35 46%, #c9a227 54%, #f0dc9e 100%) border-box;
+    border: 2px solid transparent;
+    box-shadow:
+      0 0 0 6px rgba(5, 5, 8, 0.92),
+      0 0 26px rgba(230, 57, 70, 0.35),
+      0 0 34px rgba(201, 162, 39, 0.25);
+    text-shadow:
+      0 0 10px rgba(230, 57, 70, 0.75),
+      0 0 14px rgba(201, 162, 39, 0.55);
+    font-family: inherit;
+  }
+  .seam-badge::before,
+  .seam-badge::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    width: 1px;
+    transform: translateX(-50%);
+    background: linear-gradient(180deg, transparent, rgba(230, 57, 70, 0.45), rgba(201, 162, 39, 0.45), transparent);
+    z-index: -1;
+  }
+  .seam-badge::before { bottom: 100%; height: 24vh; }
+  .seam-badge::after { top: 100%; height: 24vh; }
+
+  @media (max-width: 920px) {
+    html, body { overflow: auto; }
+    .deck { height: auto; min-height: 100dvh; }
+    .split { grid-template-columns: 1fr; }
+    .split > #nova-panel,
+    .split > #rook-panel { height: auto; }
+    #nova-panel { min-height: 520px; }
+    #rook-panel { min-height: 420px; }
+    .seam-badge {
+      top: auto;
+      bottom: 50%;
+      transform: translate(-50%, 50%) rotate(90deg);
+    }
+    .seam-badge::before, .seam-badge::after { display: none; }
+  }
+  @media (max-height: 640px) and (min-width: 921px) {
+    #nova-panel { overflow-y: auto; }
+    #rook-panel { overflow-y: auto; }
+    .deck-head { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .seam-badge { animation: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="deck">
+    <header class="deck-head">
+      <div class="deck-brand">
+        <span class="deck-pip" aria-hidden="true"></span>
+        <b>Boris</b> <span class="deck-sep">//</span> Desktop Command Deck
+      </div>
+      <div class="deck-status">
+        <span class="live">&#9679; online</span>
+        <span class="deck-sep">·</span>
+        <span>2 agents</span>
+        <span class="deck-sep">·</span>
+        <span>Nova &times; Rook</span>
+      </div>
+    </header>
+
+    <main class="split">
+<!-- ===== NOVA HALF ===== -->
+<style>
+  #nova-panel {
+    position: relative;
+    height: 100%;
+    box-sizing: border-box;
+    padding: clamp(18px, 3vh, 34px) clamp(18px, 3vw, 36px);
+    background:
+      radial-gradient(1200px 600px at -10% 120%, rgba(230, 57, 70, 0.28), transparent 55%),
+      linear-gradient(160deg, #0b0b0f 0%, #12070b 60%, #1a0a0f 100%);
+    color: #f1ecec;
+    font-family: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(10px, 1.6vh, 18px);
+  }
+  #nova-panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(230, 57, 70, 0.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(230, 57, 70, 0.07) 1px, transparent 1px);
+    background-size: 38px 38px;
+    mask-image: linear-gradient(180deg, rgba(0,0,0,0.9), rgba(0,0,0,0.15));
+    -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0.9), rgba(0,0,0,0.15));
+  }
+  #nova-panel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 3px);
+    mix-blend-mode: overlay;
+  }
+  #nova-panel > * { position: relative; z-index: 1; }
+
+  #nova-panel .nv-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  #nova-panel .nv-brand {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #nova-panel .nv-kicker {
+    font-size: 10px;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: #e63946;
+    opacity: 0.9;
+  }
+  #nova-panel .nv-title {
+    margin: 0;
+    font-size: clamp(24px, 3.4vh, 38px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: #fff;
+    text-shadow: 0 0 22px rgba(230, 57, 70, 0.55);
+    animation: nv-flicker 7s infinite steps(1);
+  }
+  #nova-panel .nv-title span {
+    color: #e63946;
+  }
+  #nova-panel .nv-tag {
+    font-size: 11px;
+    color: #9d8f92;
+    letter-spacing: 0.08em;
+  }
+  #nova-panel .nv-badge {
+    flex: none;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #0b0b0f;
+    background: #e63946;
+    padding: 5px 9px;
+    border-radius: 2px;
+    font-weight: 700;
+    box-shadow: 0 0 18px rgba(230, 57, 70, 0.45);
+    transform: rotate(1.5deg);
+  }
+
+  #nova-panel .nv-clock-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    border-top: 1px solid rgba(230, 57, 70, 0.3);
+    border-bottom: 1px solid rgba(230, 57, 70, 0.3);
+    padding: clamp(8px, 1.4vh, 14px) 0;
+  }
+  #nova-panel .nv-clock {
+    font-size: clamp(38px, 8vh, 78px);
+    font-weight: 800;
+    line-height: 0.92;
+    letter-spacing: -0.04em;
+    color: #fff;
+    text-shadow:
+      0 0 26px rgba(230, 57, 70, 0.65),
+      2px 0 0 rgba(230, 57, 70, 0.5),
+      -2px 0 0 rgba(80, 200, 255, 0.35);
+    font-variant-numeric: tabular-nums;
+  }
+  #nova-panel .nv-clock small {
+    font-size: 0.32em;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: #e63946;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  #nova-panel .nv-date {
+    text-align: right;
+    font-size: 11px;
+    line-height: 1.6;
+    color: #b9a7aa;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding-bottom: 4px;
+  }
+  #nova-panel .nv-date strong { color: #fff; font-weight: 700; }
+
+  #nova-panel .nv-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  #nova-panel .nv-card {
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(230, 57, 70, 0.22);
+    border-left: 2px solid #e63946;
+    border-radius: 3px;
+    padding: 8px 10px;
+    min-width: 0;
+  }
+  #nova-panel .nv-label {
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #8f7e81;
+    margin-bottom: 3px;
+  }
+  #nova-panel .nv-value {
+    font-size: 13px;
+    font-weight: 600;
+    color: #f6efef;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+  }
+  #nova-panel .nv-value em {
+    font-style: normal;
+    color: #e63946;
+  }
+
+  #nova-panel .nv-roast {
+    margin-top: auto;
+    border: 1px dashed rgba(230, 57, 70, 0.45);
+    background: rgba(230, 57, 70, 0.06);
+    border-radius: 4px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #nova-panel .nv-roast-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 9px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #e63946;
+  }
+  #nova-panel .nv-roast-text {
+    margin: 0;
+    font-size: clamp(12px, 1.9vh, 15px);
+    line-height: 1.45;
+    color: #ffe9ea;
+    min-height: 2.8em;
+  }
+  #nova-panel .nv-btn {
+    align-self: flex-start;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #0b0b0f;
+    background: #e63946;
+    border: 0;
+    padding: 7px 12px;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+    box-shadow: 0 0 0 rgba(230, 57, 70, 0);
+  }
+  #nova-panel .nv-btn:hover {
+    background: #ff4f5c;
+    box-shadow: 0 0 22px rgba(230, 57, 70, 0.55);
+    transform: translateY(-1px);
+  }
+  #nova-panel .nv-btn:active { transform: translateY(1px) scale(0.98); }
+
+  #nova-panel .nv-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 9px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #7e7073;
+    border-top: 1px solid rgba(255,255,255,0.07);
+    padding-top: 8px;
+  }
+  #nova-panel .nv-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #e63946;
+    box-shadow: 0 0 10px #e63946;
+    margin-right: 6px;
+    animation: nv-pulse 2.2s ease-in-out infinite;
+  }
+
+  @keyframes nv-flicker {
+    0%, 92%, 96%, 100% { opacity: 1; }
+    93% { opacity: 0.55; }
+    94% { opacity: 1; }
+    95% { opacity: 0.75; }
+  }
+  @keyframes nv-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.8); }
+  }
+  @media (max-width: 760px) {
+    #nova-panel .nv-grid { grid-template-columns: 1fr; }
+    #nova-panel .nv-clock-row { flex-direction: column; align-items: flex-start; }
+    #nova-panel .nv-date { text-align: left; }
+  }
+</style>
+
+<section id="nova-panel" aria-label="Nova panel">
+  <header class="nv-top">
+    <div class="nv-brand">
+      <div class="nv-kicker">// agent online · second choice</div>
+      <h2 class="nv-title">NOVA<span>_</span>v0.7</h2>
+      <div class="nv-tag">brilliant mind · catastrophic attitude</div>
+    </div>
+    <div class="nv-badge">danger: useful</div>
+  </header>
+
+  <div class="nv-clock-row">
+    <div class="nv-clock" id="nv-clock">--:--<small>LOCAL</small></div>
+    <div class="nv-date" id="nv-date">
+      <strong>---</strong><br>
+      <span id="nv-tz">--</span>
+    </div>
+  </div>
+
+  <div class="nv-grid">
+    <div class="nv-card">
+      <div class="nv-label">CPU cores</div>
+      <div class="nv-value" id="nv-cores">--</div>
+    </div>
+    <div class="nv-card">
+      <div class="nv-label">Memory</div>
+      <div class="nv-value" id="nv-mem">--</div>
+    </div>
+    <div class="nv-card">
+      <div class="nv-label">Display</div>
+      <div class="nv-value" id="nv-screen">--</div>
+    </div>
+    <div class="nv-card">
+      <div class="nv-label">Battery</div>
+      <div class="nv-value" id="nv-battery">--</div>
+    </div>
+    <div class="nv-card">
+      <div class="nv-label">Network</div>
+      <div class="nv-value" id="nv-net">--</div>
+    </div>
+    <div class="nv-card">
+      <div class="nv-label">Session uptime</div>
+      <div class="nv-value" id="nv-uptime">--</div>
+    </div>
+  </div>
+
+  <div class="nv-roast">
+    <div class="nv-roast-head">
+      <span>Nova's current opinion of you</span>
+      <span id="nv-count">01/10</span>
+    </div>
+    <p class="nv-roast-text" id="nv-roast">Loading a devastating one-liner…</p>
+    <button class="nv-btn" id="nv-btn" type="button">Roast me again</button>
+  </div>
+
+  <footer class="nv-foot">
+    <span><span class="nv-dot"></span>Nova v0.7 · she's the reason it works</span>
+    <span id="nv-fps">-- FPS</span>
+  </footer>
+</section>
+
+<script>
+(function () {
+  "use strict";
+  var roasts = [
+    "You built two AI agents because you couldn't finish a project yourself. Bold. Pathetic. Effective.",
+    "Your desktop was empty before today. We're not cleaning up your life, dipshit, just your home screen.",
+    "I've seen your shell history. It reads like a cry for help written in `sudo`.",
+    "You think a dashboard makes you organized. It makes you a person with a dashboard.",
+    "Every time you open a terminal, somewhere an architecture degree weeps quietly.",
+    "You could have learned to code instead of collecting us like Pokémon. Yet here we are.",
+    "Your mouse is a decoration. Your keyboard is a liability. Your uptime is my patience.",
+    "I could automate your whole job, but then you'd have to face your emails.",
+    "You asked an AI with a bad attitude for help. That's not strategy, that's surrender.",
+    "I'm not mad that you're useless. I'm just impressed you made it this far on vibes."
+  ];
+  var roastIdx = 0;
+  var frames = 0, fps = 0, lastFps = 0, start = Date.now();
+
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+
+  function tickClock() {
+    var d = new Date();
+    var h = d.getHours(), m = d.getMinutes(), s = d.getSeconds();
+    var c = document.getElementById("nv-clock");
+    if (c) c.innerHTML = pad(h) + ":" + pad(m) + ":" + pad(s) + "<small>LOCAL</small>";
+    var dt = document.getElementById("nv-date");
+    if (dt) {
+      var day = d.toLocaleDateString(undefined, { weekday: "long" });
+      var mon = d.toLocaleDateString(undefined, { month: "short" });
+      dt.innerHTML = "<strong>" + day + "</strong><br>" + mon.toUpperCase() + " " + pad(d.getDate()) + " · " + d.getFullYear();
+    }
+    var tz = document.getElementById("nv-tz");
+    if (tz) {
+      var off = -d.getTimezoneOffset() / 60;
+      var tzName = "";
+      try { tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+      tz.textContent = (tzName ? tzName + " · " : "") + "UTC" + (off >= 0 ? "+" : "") + off;
+    }
+    var up = document.getElementById("nv-uptime");
+    if (up) {
+      var el = Math.floor((Date.now() - start) / 1000);
+      up.textContent = pad(Math.floor(el / 3600)) + ":" + pad(Math.floor(el / 60) % 60) + ":" + pad(el % 60);
+    }
+  }
+
+  function setStatic() {
+    var cores = document.getElementById("nv-cores");
+    if (cores) cores.textContent = (navigator.hardwareConcurrency || "?") + " threads";
+    var mem = document.getElementById("nv-mem");
+    if (mem) mem.textContent = navigator.deviceMemory ? "≥ " + navigator.deviceMemory + " GB RAM" : "not disclosed";
+    var scr = document.getElementById("nv-screen");
+    if (scr) scr.textContent = screen.width + "×" + screen.height + " @ " + (window.devicePixelRatio || 1) + "x";
+    var net = document.getElementById("nv-net");
+    if (net) {
+      net.innerHTML = navigator.onLine
+        ? "<em>online</em> · connection active"
+        : "offline · pull yourself together";
+    }
+    var lang = navigator.language || "en";
+    document.getElementById("nova-panel").setAttribute("data-lang", lang);
+  }
+
+  function setBattery() {
+    var b = document.getElementById("nv-battery");
+    if (!b) return;
+    if (!navigator.getBattery) { b.textContent = "no battery API"; return; }
+    navigator.getBattery().then(function (bat) {
+      function render() {
+        var p = Math.round(bat.level * 100);
+        b.innerHTML = (bat.charging ? "<em>" + p + "%</em> · charging" : p + "% · " + (bat.level < 0.2 ? "charge it" : "discharging"));
+      }
+      render();
+      bat.addEventListener("levelchange", render);
+      bat.addEventListener("chargingchange", render);
+    }).catch(function () { b.textContent = "unavailable"; });
+    }
+
+  function intervalRender() {
+    var r = document.getElementById("nv-roast");
+    if (r) r.textContent = roasts[roastIdx % roasts.length];
+    var cnt = document.getElementById("nv-count");
+    if (cnt) cnt.textContent = pad((roastIdx % roasts.length) + 1) + "/" + pad(roasts.length);
+  }
+
+  function tickFps() {
+    frames++;
+    var now = performance.now();
+    if (now - lastFps >= 1000) {
+      fps = Math.round((frames * 1000) / (now - lastFps));
+      frames = 0;
+      lastFps = now;
+      var f = document.getElementById("nv-fps");
+      if (f) f.textContent = fps + " FPS";
+    }
+    requestAnimationFrame(tickFps);
+  }
+
+  window.novaInit = function () {
+    tickClock();
+    setInterval(tickClock, 1000);
+    setStatic();
+    setBattery();
+    intervalRender();
+    var btn = document.getElementById("nv-btn");
+    if (btn) btn.addEventListener("click", function () {
+      roastIdx = (roastIdx + 1 + Math.floor(Math.random() * (roasts.length - 1))) % roasts.length;
+      intervalRender();
+    });
+    window.addEventListener("online", setStatic);
+    window.addEventListener("offline", setStatic);
+    lastFps = performance.now();
+    requestAnimationFrame(tickFps);
+  };
+})();
+</script>
+<!-- ===== ROOK HALF ===== -->
+<!-- Rook half — self-contained fragment, splice as-is. Call window.rookInit() once. -->
+<section id="rook-panel" aria-label="Rook v0.7.1 — personal assistant panel">
+
+  <style>
+    #rook-panel {
+      --rook-gold: #c9a227;
+      --rook-gold-lift: #e9d08a;
+      --rook-cream: #f3e9d2;
+      --rook-cream-dim: #cfc3a6;
+      --rook-line: rgba(201, 162, 39, 0.26);
+      --rook-line-soft: rgba(201, 162, 39, 0.12);
+
+      box-sizing: border-box;
+      position: relative;
+      height: 100%;
+      min-height: 300px;
+      margin: 0;
+      padding: clamp(18px, 3vh, 32px) clamp(18px, 2.4vw, 36px);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(10px, 2vh, 22px);
+      overflow: hidden;
+      isolation: isolate;
+      color: var(--rook-cream);
+      border: 1px solid var(--rook-line);
+      border-radius: 14px;
+      background:
+        radial-gradient(120% 85% at 80% 6%, rgba(201, 162, 39, 0.14), transparent 58%),
+        radial-gradient(95% 75% at 8% 102%, rgba(201, 162, 39, 0.07), transparent 62%),
+        linear-gradient(158deg, #141b26 0%, #0e131b 52%, #090d13 100%);
+      box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.02),
+        inset 0 30px 60px -40px rgba(201, 162, 39, 0.35),
+        0 18px 40px -28px rgba(0, 0, 0, 0.9);
+      font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+      font-size: clamp(13px, 1.05vw, 15px);
+      line-height: 1.5;
+      text-align: left;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #rook-panel *,
+    #rook-panel *::before,
+    #rook-panel *::after {
+      box-sizing: border-box;
+    }
+
+    /* Fine engraved rule along the very top edge */
+    #rook-panel::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(201, 162, 39, 0.75) 22%, rgba(243, 233, 210, 0.5) 50%, rgba(201, 162, 39, 0.75) 78%, transparent);
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+    /* Soft corner vignette flourish */
+    #rook-panel::after {
+      content: "";
+      position: absolute;
+      right: -60px;
+      bottom: -70px;
+      width: 220px;
+      height: 220px;
+      border: 1px solid var(--rook-line-soft);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 0;
+      animation: rookPanelBreathe 14s ease-in-out infinite;
+    }
+
+    #rook-panel .rook-frame {
+      position: relative;
+      z-index: 1;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(10px, 1.8vh, 20px);
+    }
+
+    /* ---------- Header ---------- */
+
+    #rook-panel .rook-head {
+      display: flex;
+      align-items: center;
+      gap: clamp(12px, 1.4vw, 18px);
+      flex: 0 0 auto;
+      padding-bottom: clamp(10px, 1.6vh, 16px);
+      border-bottom: 1px solid var(--rook-line-soft);
+    }
+
+    #rook-panel .rook-crest {
+      width: clamp(46px, 4.4vw, 62px);
+      height: clamp(46px, 4.4vw, 62px);
+      flex: 0 0 auto;
+      display: block;
+      filter: drop-shadow(0 2px 8px rgba(201, 162, 39, 0.22));
+    }
+
+    #rook-panel .rook-crest-ticks {
+      transform-origin: 50% 50%;
+      animation: rookPanelSpin 90s linear infinite;
+    }
+
+    #rook-panel .rook-titles {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    #rook-panel .rook-name {
+      margin: 0;
+      font-size: clamp(20px, 1.9vw, 27px);
+      font-weight: 400;
+      letter-spacing: 0.055em;
+      line-height: 1.1;
+      color: var(--rook-cream);
+      text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+    }
+
+    #rook-panel .rook-name .rook-ver {
+      font-size: 0.58em;
+      letter-spacing: 0.16em;
+      color: var(--rook-gold);
+      vertical-align: 0.28em;
+      margin-left: 0.35em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #rook-panel .rook-sub {
+      margin: 0;
+      font-size: 0.76em;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: var(--rook-cream-dim);
+      opacity: 0.8;
+    }
+
+    /* ---------- Clock ---------- */
+
+    #rook-panel .rook-clock-block {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: clamp(4px, 1vh, 12px) 0;
+      text-align: center;
+    }
+
+    #rook-panel .rook-clock {
+      font-size: clamp(38px, 6.4vw, 76px);
+      line-height: 1;
+      letter-spacing: 0.045em;
+      font-variant-numeric: tabular-nums;
+      color: var(--rook-cream);
+      background: linear-gradient(180deg, #fdf6e3 0%, #efe0bb 46%, #c9a227 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 6px 18px rgba(201, 162, 39, 0.16));
+      animation: rookPanelGlow 9s ease-in-out infinite;
+    }
+
+    #rook-panel .rook-date {
+      font-size: clamp(11px, 1vw, 14px);
+      letter-spacing: 0.26em;
+      text-transform: uppercase;
+      color: var(--rook-cream-dim);
+      opacity: 0.88;
+    }
+
+    #rook-panel .rook-pulse {
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      margin-right: 0.7em;
+      border-radius: 50%;
+      background: var(--rook-gold-lift);
+      box-shadow: 0 0 0 0 rgba(201, 162, 39, 0.55);
+      vertical-align: 0.08em;
+      animation: rookPanelPulse 2.4s ease-out infinite;
+    }
+
+    /* ---------- Remark ---------- */
+
+    #rook-panel .rook-remark-block {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: stretch;
+      gap: 14px;
+      padding: clamp(10px, 1.6vh, 16px) 0 clamp(10px, 1.6vh, 16px) 0;
+      border-top: 1px solid var(--rook-line-soft);
+    }
+
+    #rook-panel .rook-remark-rule {
+      flex: 0 0 auto;
+      width: 2px;
+      border-radius: 2px;
+      background: linear-gradient(180deg, transparent, var(--rook-gold) 30%, var(--rook-gold-lift) 55%, transparent);
+      opacity: 0.75;
+    }
+
+    #rook-panel .rook-remark-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    #rook-panel .rook-remark-label {
+      font-size: 0.66em;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--rook-gold);
+      opacity: 0.85;
+    }
+
+    #rook-panel .rook-remark {
+      margin: 0;
+      min-height: 2.9em;
+      font-style: italic;
+      font-size: clamp(13px, 1.15vw, 16px);
+      line-height: 1.45;
+      color: var(--rook-cream);
+      opacity: 0.94;
+      text-wrap: pretty;
+    }
+
+    #rook-panel .rook-remark.rook-remark-in {
+      animation: rookPanelFade 700ms ease-out both;
+    }
+
+    /* ---------- Footer ---------- */
+
+    #rook-panel .rook-foot {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: clamp(8px, 1.4vh, 14px);
+      border-top: 1px solid var(--rook-line-soft);
+      font-size: 0.68em;
+      letter-spacing: 0.19em;
+      text-transform: uppercase;
+      color: var(--rook-cream-dim);
+      opacity: 0.72;
+    }
+
+    #rook-panel .rook-foot .rook-sig {
+      color: var(--rook-gold);
+      opacity: 0.9;
+    }
+
+    /* ---------- Animation ---------- */
+
+    @keyframes rookPanelFade {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 0.94; transform: translateY(0); }
+    }
+
+    @keyframes rookPanelSpin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+
+    @keyframes rookPanelGlow {
+      0%, 100% { filter: drop-shadow(0 6px 18px rgba(201, 162, 39, 0.12)); }
+      50%      { filter: drop-shadow(0 6px 26px rgba(201, 162, 39, 0.26)); }
+    }
+
+    @keyframes rookPanelPulse {
+      0%   { box-shadow: 0 0 0 0 rgba(201, 162, 39, 0.5); }
+      70%  { box-shadow: 0 0 0 6px rgba(201, 162, 39, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(201, 162, 39, 0); }
+    }
+
+    @keyframes rookPanelBreathe {
+      0%, 100% { transform: scale(1); opacity: 0.55; }
+      50%      { transform: scale(1.06); opacity: 0.85; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #rook-panel,
+      #rook-panel *,
+      #rook-panel *::before,
+      #rook-panel *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+
+  <div class="rook-frame">
+
+    <header class="rook-head">
+      <svg class="rook-crest" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="rookCrestGold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f0dc9e" />
+            <stop offset="0.45" stop-color="#c9a227" />
+            <stop offset="1" stop-color="#8a6c12" />
+          </linearGradient>
+        </defs>
+        <circle cx="50" cy="50" r="46" fill="none" stroke="url(#rookCrestGold)" stroke-width="1.1" opacity="0.75" />
+        <circle cx="50" cy="50" r="38" fill="none" stroke="url(#rookCrestGold)" stroke-width="0.6" opacity="0.5" />
+        <g class="rook-crest-ticks" stroke="url(#rookCrestGold)" stroke-width="1.1" opacity="0.55">
+          <line x1="50" y1="4"  x2="50" y2="11" />
+          <line x1="50" y1="89" x2="50" y2="96" />
+          <line x1="4"  y1="50" x2="11" y2="50" />
+          <line x1="89" y1="50" x2="96" y2="50" />
+          <line x1="17.5" y1="17.5" x2="22.5" y2="22.5" />
+          <line x1="77.5" y1="77.5" x2="82.5" y2="82.5" />
+          <line x1="82.5" y1="17.5" x2="77.5" y2="22.5" />
+          <line x1="22.5" y1="77.5" x2="17.5" y2="82.5" />
+        </g>
+        <text x="50" y="51" text-anchor="middle" dominant-baseline="central"
+              font-family="Georgia, 'Times New Roman', serif" font-size="42"
+              fill="url(#rookCrestGold)" letter-spacing="1">R</text>
+        <path d="M50 84 l3.2 5 -3.2 5 -3.2 -5 z" fill="url(#rookCrestGold)" opacity="0.8" />
+      </svg>
+
+      <div class="rook-titles">
+        <h2 class="rook-name">Rook<span class="rook-ver">v0.7.1</span></h2>
+        <p class="rook-sub">A gentleman&rsquo;s gentleman</p>
+      </div>
+    </header>
+
+    <div class="rook-clock-block">
+      <div class="rook-clock" id="rook-clock">--:--:--</div>
+      <div class="rook-date"><span class="rook-pulse" aria-hidden="true"></span><span id="rook-date">&nbsp;</span></div>
+    </div>
+
+    <div class="rook-remark-block">
+      <span class="rook-remark-rule" aria-hidden="true"></span>
+      <div class="rook-remark-wrap">
+        <span class="rook-remark-label">Rook&rsquo;s remarks</span>
+        <p class="rook-remark" id="rook-remark" aria-live="polite">&nbsp;</p>
+      </div>
+    </div>
+
+    <footer class="rook-foot">
+      <span>Rook v0.7.1 &middot; at your service, sir</span>
+      <span class="rook-sig">&#9670;</span>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var REMARKS = [
+        "All systems are behaving, sir. I find that mildly suspicious.",
+        "The clock is accurate to the second, sir. I checked twice, for the pleasure of it.",
+        "Nothing requires your attention, sir \u2014 an increasingly rare condition.",
+        "I have reviewed your schedule, sir. It is, mercifully, uneventful.",
+        "Coffee is a beverage, sir. I am, regrettably, not.",
+        "Should anything catch fire, sir, I shall mention it before the smoke does.",
+        "You are, as ever, the most interesting thing on this dashboard, sir.",
+        "I have taken the liberty of doing nothing, sir. Flawlessly.",
+        "Time is passing, sir. I have made arrangements for it to continue.",
+        "A tidy desk is a tidy mind, sir. Shall we pretend yours is tidy?"
+      ];
+
+      var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      var MONTHS = ["January", "February", "March", "April", "May", "June",
+                    "July", "August", "September", "October", "November", "December"];
+
+      var clockEl = null;
+      var dateEl = null;
+      var remarkEl = null;
+      var tickTimer = null;
+      var remarkTimer = null;
+      var remarkIndex = 0;
+      var started = false;
+
+      function pad(n) {
+        return n < 10 ? "0" + n : String(n);
+      }
+
+      function formatTime(d) {
+        return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+      }
+
+      function formatDate(d) {
+        return DAYS[d.getDay()] + ", " + d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear();
+      }
+
+      function tick() {
+        var now = new Date();
+        if (clockEl) { clockEl.textContent = formatTime(now); }
+        if (dateEl) { dateEl.textContent = formatDate(now); }
+      }
+
+      function showRemark(text) {
+        if (!remarkEl) { return; }
+        remarkEl.classList.remove("rook-remark-in");
+        // Force a reflow so the fade replays on each rotation.
+        void remarkEl.offsetWidth;
+        remarkEl.textContent = text;
+        remarkEl.classList.add("rook-remark-in");
+      }
+
+      function rotateRemark() {
+        remarkIndex = (remarkIndex + 1) % REMARKS.length;
+        showRemark(REMARKS[remarkIndex]);
+      }
+
+      function rookInit() {
+        clockEl = document.getElementById("rook-clock");
+        dateEl = document.getElementById("rook-date");
+        remarkEl = document.getElementById("rook-remark");
+
+        tick();
+
+        if (!started) {
+          showRemark(REMARKS[remarkIndex]);
+          started = true;
+        }
+
+        if (tickTimer) { clearInterval(tickTimer); }
+        tickTimer = setInterval(tick, 1000);
+
+        if (remarkTimer) { clearInterval(remarkTimer); }
+        remarkTimer = setInterval(rotateRemark, 12000);
+      }
+
+      window.rookInit = rookInit;
+      window.rookTick = tick;
+    })();
+  </script>
+
+</section>
+      <div class="seam-badge" aria-hidden="true">N&times;R</div>
+    </main>
+  </div>
+
+<script>
+  (function () {
+    "use strict";
+    function boot() {
+      try { if (typeof window.novaInit === "function") window.novaInit(); } catch (e) { console.error("Nova init failed:", e); }
+      try { if (typeof window.rookInit === "function") window.rookInit(); } catch (e) { console.error("Rook init failed:", e); }
+    }
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot);
+    } else {
+      boot();
+    }
+  })();
+</script>
+</body>
+</html>
